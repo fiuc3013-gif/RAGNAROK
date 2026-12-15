@@ -21,8 +21,8 @@ local success, err = pcall(function()
 ]]
 
 -- Configurações de versão (internas - sem versao.txt externo)
-local versaoAtual = "3.3"
-local versaoUltima = "3.4" -- Versão mais recente conhecida (pode ser alterada aqui)
+local versaoAtual = "3.4"
+local versaoUltima = "3.5" -- Versão mais recente conhecida (pode ser alterada aqui)
 
 local repoOwner = "SeuUsuario" -- Altere para seu usuário GitHub (opcional, apenas para exibir)
 local repoNome = "SeuRepositorio" -- Altere para seu repositório (opcional, apenas para exibir)
