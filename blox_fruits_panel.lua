@@ -15,7 +15,7 @@
 
 -- Configurações de versão (internas - sem versao.txt externo)
 local versaoAtual = "3.1"
-local versaoUltima = "3.1" -- Versão mais recente conhecida (pode ser alterada aqui)
+local versaoUltima = "3.2" -- Versão mais recente conhecida (pode ser alterada aqui)
 
 local repoOwner = "SeuUsuario" -- Altere para seu usuário GitHub (opcional, apenas para exibir)
 local repoNome = "SeuRepositorio" -- Altere para seu repositório (opcional, apenas para exibir)
