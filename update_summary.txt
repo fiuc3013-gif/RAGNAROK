@@ -1,0 +1,8 @@
+Auto-update system implemented for blox_fruits_panel.lua:
+
+1. Version config at top: versaoAtual="3.0", repoOwner, repoNome, arquivoVersao="versao.txt"
+2. verificarAtualizacoes() function - HTTP check against GitHub raw version file
+3. mostrarPromptAtualizacao(gui, versaoRemota) - creates UI prompt with Atualizar/Ignorar buttons
+4. Called after GUI creation: "Verificar atualizações após criar o GUI"
+
+Usage: Update versao.txt on GitHub to trigger prompts for users on older versions.

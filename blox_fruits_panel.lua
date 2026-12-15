@@ -14,8 +14,8 @@
 ]]
 
 -- Configurações de versão (internas - sem versao.txt externo)
-local versaoAtual = "3.1"
-local versaoUltima = "3.2" -- Versão mais recente conhecida (pode ser alterada aqui)
+local versaoAtual = "3.2"
+local versaoUltima = "3.3" -- Versão mais recente conhecida (pode ser alterada aqui)
 
 local repoOwner = "SeuUsuario" -- Altere para seu usuário GitHub (opcional, apenas para exibir)
 local repoNome = "SeuRepositorio" -- Altere para seu repositório (opcional, apenas para exibir)
@@ -633,11 +633,11 @@ explicacao.TextColor3 = Color3.fromRGB(150, 150, 150)
 explicacao.Text = "Este painel é uma estrutura UI aberta para\npersonalização futura.\n\nTodos os botões são display visual.\nFuncionalidades serão adicionadas conforme solicitado."
 explicacao.Parent = abaBotoes
 
--- === ABA FARM CONFIG ===
--- Nova aba de configurações de farm - apenas display visual
-local abaFarmConfig = criarAba("Farm Config", "Farm Config")
+-- === ABA FARM ===
+-- Nova aba Auto Farm com funcionalidades completas
+local abaFarm = criarAba("Auto Farm", "Auto Farm")
 
--- Título da aba Farm Config
+-- Título da aba Auto Farm
 local farmTitulo = Instance.new("TextLabel")
 farmTitulo.Name = "FarmTitulo"
 farmTitulo.Size = UDim2.new(1, -20, 0, 30)
@@ -647,34 +647,302 @@ farmTitulo.BackgroundTransparency = 1
 farmTitulo.Font = Enum.Font.GothamBold
 farmTitulo.TextSize = 14
 farmTitulo.TextColor3 = Color3.fromRGB(255, 220, 100)
-farmTitulo.Text = "Farm Configuration"
-farmTitulo.Parent = abaFarmConfig
+farmTitulo.Text = "Auto Farm - Configurações"
+farmTitulo.Parent = abaFarm
 
--- Informações da configuração de farm (apenas display estático)
-local farmInfo = Instance.new("TextLabel")
-farmInfo.Name = "FarmInfo"
-farmInfo.Size = UDim2.new(1, -20, 0, 120)
-farmInfo.Position = UDim2.new(0, 10, 0, 45)
-farmInfo.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-farmInfo.BackgroundTransparency = 1
-farmInfo.Font = Enum.Font.Gotham
-farmInfo.TextSize = 12
-farmInfo.TextColor3 = Color3.fromRGB(200, 200, 200)
-farmInfo.Text = "Configurações de Farm\n\nModos disponíveis:\n- Auto Farm\n- Farm de Frutas\n- Farm de XP\n\nConfigurações avançadas\nserão adicionadas futuramente.\nEste é apenas display visual."
-farmInfo.Parent = abaFarmConfig
+-- Status do Auto Farm
+local farmStatus = Instance.new("TextLabel")
+farmStatus.Name = "FarmStatus"
+farmStatus.Size = UDim2.new(1, -20, 0, 25)
+farmStatus.Position = UDim2.new(0, 10, 0, 45)
+farmStatus.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+farmStatus.BackgroundTransparency = 1
+farmStatus.Font = Enum.Font.Gotham
+farmStatus.TextSize = 12
+farmStatus.TextColor3 = Color3.fromRGB(150, 150, 150)
+farmStatus.Text = "Auto Farm: Desativado"
+farmStatus.Parent = abaFarm
 
--- Texto explicativo sobre timing
-local farmTiming = Instance.new("TextLabel")
-farmTiming.Name = "FarmTiming"
-farmTiming.Size = UDim2.new(1, -20, 0, 50)
-farmTiming.Position = UDim2.new(0, 10, 0, 170)
-farmTiming.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-farmTiming.BackgroundTransparency = 1
-farmTiming.Font = Enum.Font.Gotham
-farmTiming.TextSize = 11
-farmTiming.TextColor3 = Color3.fromRGB(150, 150, 150)
-farmTiming.Text = "Timers e configurações de farm\nserão adicionados futuramente.\nEste é apenas display visual."
-farmTiming.Parent = abaFarmConfig
+-- Configurações de Auto Farm
+local farmConfig = Instance.new("Frame")
+farmConfig.Name = "FarmConfigFrame"
+farmConfig.Size = UDim2.new(1, -20, 0, 180)
+farmConfig.Position = UDim2.new(0, 10, 0, 75)
+farmConfig.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+farmConfig.BackgroundTransparency = 0.3
+farmConfig.Parent = abaFarm
+
+local farmConfigCorner = Instance.new("UICorner")
+farmConfigCorner.CornerRadius = UDim.new(0, 8)
+farmConfigCorner.Parent = farmConfig
+
+-- Modos de Auto Farm
+local farmModosTexto = Instance.new("TextLabel")
+farmModosTexto.Name = "FarmModosTexto"
+farmModosTexto.Size = UDim2.new(1, -20, 0, 20)
+farmModosTexto.Position = UDim2.new(0, 10, 0, 10)
+farmModosTexto.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+farmModosTexto.BackgroundTransparency = 1
+farmModosTexto.Font = Enum.Font.Gotham
+farmModosTexto.TextSize = 11
+farmModosTexto.TextColor3 = Color3.fromRGB(200, 200, 200)
+farmModosTexto.Text = "Modos: Nível | Fruta | Arma | Espada | Soco"
+farmModosTexto.Parent = farmConfig
+
+-- Botão Ligar/Desligar Auto Farm
+local btnAutoFarm = Instance.new("TextButton")
+btnAutoFarm.Name = "BtnAutoFarm"
+btnAutoFarm.Size = UDim2.new(1, -20, 0, 30)
+btnAutoFarm.Position = UDim2.new(0, 10, 0, 45)
+btnAutoFarm.BackgroundColor3 = Color3.fromRGB(40, 150, 40)
+btnAutoFarm.BackgroundTransparency = 0
+btnAutoFarm.Font = Enum.Font.Gotham
+btnAutoFarm.TextSize = 12
+btnAutoFarm.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnAutoFarm.Text = "► Iniciar Auto Farm"
+btnAutoFarm.Parent = farmConfig
+
+local btnAutoFarmCorner = Instance.new("UICorner")
+btnAutoFarmCorner.CornerRadius = UDim.new(0, 6)
+btnAutoFarmCorner.Parent = btnAutoFarm
+
+-- Estado do Auto Farm
+local autoFarmAtivo = false
+local autoFarmThread = nil
+
+-- Função para verificar nível e pegar missão
+local function pegarMissaoPorNivel()
+    local nivelAtual = game.Players.LocalPlayer.Level.Value
+    -- Lógica para determinar qual missão baseada no nível
+    if nivelAtual >= 1 and nivelAtual <= 10 then
+        return "Bandido"
+    elseif nivelAtual >= 11 and nivelAtual <= 20 then
+        return "Soldado Marine"
+    elseif nivelAtual >= 21 and nivelAtual <= 30 then
+        return "Pirata"
+    elseif nivelAtual >= 31 and nivelAtual <= 40 then
+        return "Marine"
+    elseif nivelAtual >= 41 and nivelAtual <= 50 then
+        return "Samsara"
+    elseif nivelAtual >= 51 and nivelAtual <= 60 then
+        return "Rebelde"
+    elseif nivelAtual >= 61 and nivelAtual <= 70 then
+        return "Espadachim"
+    elseif nivelAtual >= 71 and nivelAtual <= 80 then
+        return "Assassino"
+    elseif nivelAtual >= 81 and nivelAtual <= 90 then
+        return "Brook"
+    elseif nivelAtual >= 91 and nivelAtual <= 100 then
+        return "Magma"
+    else
+        return "Lendário"
+    end
+end
+
+-- Função para verificar se a fruta tem ataque de click
+local function frutaTemClick()
+    -- Verificar se o jogador tem uma fruta do diabo equipada
+    local character = game.Players.LocalPlayer.Character
+    if not character then return false end
+    
+    -- Verificar ferramentas/equipamentos
+    local tools = character:GetChildren()
+    for _, tool in ipairs(tools) do
+        if tool:IsA("Tool") then
+            -- Verificar se tem nome de fruta comum
+            local nome = tool.Name:lower()
+            if nome:match("fruta") or nome:match("demon") or nome:match("param") then
+                -- Verificar se tem MouseButton1Click ou evento de ataque
+                local holder = tool:FindFirstChild("Handle")
+                if holder then
+                    -- Verificar propriedades de ataque
+                    local clickDetector = tool:FindFirstChildOfClass("ClickDetector")
+                    if clickDetector then
+                        return true -- Tem click/click detector
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Função para verificar arma/espada
+local function temArmaOuEspada()
+    local character = game.Players.LocalPlayer.Character
+    if not character then return false end
+    
+    local tools = character:GetChildren()
+    for _, tool in ipairs(tools) do
+        if tool:IsA("Tool") then
+            local nome = tool.Name:lower()
+            -- Espadas comuns
+            if nome:match("espada") or nome:match("katana") or nome:match("sword") then
+                return true, "espada"
+            -- Armas de fogo
+            elseif nome:match("arma") or nome:match("gun") or nome:match("rifle") or nome:match("pistol") then
+                return true, "arma"
+            end
+        end
+    end
+    return false, nil
+end
+
+-- Função de Auto Farm principal
+local function autoFarm()
+    autoFarmAtivo = true
+    btnAutoFarm.Text = "► Parar Auto Farm"
+    btnAutoFarm.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    farmStatus.Text = "Auto Farm: Ativo"
+    farmStatus.TextColor3 = Color3.fromRGB(200, 50, 50)
+    
+    while autoFarmAtivo do
+        task.wait(0.5)
+        
+        -- Verificar se o jogador está vivo
+        local character = game.Players.LocalPlayer.Character
+        local humanoid
+        if character then
+            humanoid = character:FindFirstChildOfClass("Humanoid")
+        end
+        if not humanoid or humanoid.Health <= 0 then
+            task.wait(1)
+            continue
+        end
+        
+        -- Pegar nível e missão
+        local nivel = game.Players.LocalPlayer.Level.Value
+        local missao = pegarMissaoPorNivel()
+        
+        -- Verificar modo de combate
+        local temArma, tipoArma = temArmaOuEspada()
+        local frutaTemClick = frutaTemClick()
+        
+        -- Encontrar NPC da missão
+        local npcEncontrado = nil
+        for _, npc in pairs(workspace.NPCs:GetChildren() or {}) do
+            if npc.Name:lower():find(missao:lower()) or npc.Name:lower():find(nivel.."") then
+                npcEncontrado = npc
+                break
+            end
+        end
+        
+        if not npcEncontrado then
+            -- Se não encontrou NPC específico, procurar NPCs próximos
+            for _, npc in pairs(workspace.NPCs:GetChildren() or {}) do
+                local dist = (character.HumanoidRootPart.Position - npc.HumanoidRootPart.Position).Magnitude
+                if dist < 500 then
+                    npcEncontrado = npc
+                    break
+                end
+            end
+        end
+        
+        if npcEncontrado then
+            -- Voar para cima do NPC mantendo distância
+            local npcPos = npcEncontrado.HumanoidRootPart.Position
+            local yAlto = npcPos.Y + 50 -- 50 studs acima do NPC
+            local posSobreNpc = Vector3.new(npcPos.X, yAlto, npcPos.Z)
+            
+            -- Mover jogador para cima do NPC
+            character.HumanoidRootPart.CFrame = CFrame.new(posSobreNpc) * CFrame.new(0, 30, 0)
+            
+            -- Tipo de ataque baseado nas configurações
+            if tipoArma == "espada" then
+                -- Bater com espada de longe
+                -- Simular clique de ataque ou usar skill de espada
+                if humanoid then
+                    -- Trigger ataque de espada (muitas vezes é um evento)
+                    local swordEvent = game.ReplicatedStorage:FindFirstChild("SwordAttack") or 
+                                      game.ReplicatedStorage:FindFirstChild("Attack") or
+                                      game.ReplicatedStorage:FindFirstChild("RemoteEvent")
+                    if swordEvent then
+                        swordEvent:FireServer(npcEncontrado, "Golpe")
+                    end
+                    -- Alternativa: usar ataque direto
+                    character.Humanoid:TargetController(npcEncontrado.HumanoidRootPart)
+                end
+                
+            elseif tipoArma == "arma" then
+                -- Atirar de longe
+                if humanoid then
+                    local gunEvent = game.ReplicatedStorage:FindFirstChild("GunAttack") or
+                                    game.ReplicatedStorage:FindFirstChild("RemoteFunction") or
+                                    game.ReplicatedStorage:FindFirstChild("Shoot")
+                    if gunEvent then
+                        gunEvent:FireServer(npcEncontrado, "Atirar")
+                    end
+                    -- Ajustar mira automaticamente
+                    character.Humanoid:TargetController(npcEncontrado.HumanoidRootPart)
+                end
+                
+            elseif frutaTemClick then
+                -- Usar click da fruta
+                if humanoid then
+                    -- Trigger click attack da fruta
+                    local clickEvent = game.ReplicatedStorage:FindFirstChild("FruitClick") or
+                                      game.ReplicatedStorage:FindFirstChild("FruitAttack")
+                    if clickEvent then
+                        clickEvent:FireServer(npcEncontrado)
+                    end
+                    -- Alternativa: usar skill
+                    local skillEvent = game.ReplicatedStorage:FindFirstChild("FruitSkill")
+                    if skillEvent then
+                        skillEvent:FireServer(npcEncontrado)
+                    end
+                end
+                
+            else
+                -- Usar skills sozinho (sem click)
+                if humanoid then
+                    -- Usar skill de combate genérico
+                    local skillEvent = game.ReplicatedStorage:FindFirstChild("CombatSkill") or
+                                      game.ReplicatedStorage:FindFirstChild("Skill")
+                    if skillEvent then
+                        skillEvent:FireServer(npcEncontrado, "Attack")
+                    end
+                    -- Alternativa: punch/boxe
+                    -- Mover para posição de ataque
+                    character.Humanoid:ChangeState(11) -- Pular/voar estado
+                end
+            end
+        end
+    end
+end
+
+-- Botão iniciar/parar Auto Farm
+btnAutoFarm.MouseButton1Click:Connect(function()
+    autoFarmAtivo = not autoFarmAtivo
+    
+    if autoFarmAtivo then
+        autoFarmThread = task.spawn(autoFarm)
+        btnAutoFarm.Text = "► Parar Auto Farm"
+        btnAutoFarm.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        farmStatus.Text = "Auto Farm: Ativo"
+        farmStatus.TextColor3 = Color3.fromRGB(200, 50, 50)
+    else
+        btnAutoFarm.Text = "► Iniciar Auto Farm"
+        btnAutoFarm.BackgroundColor3 = Color3.fromRGB(40, 150, 40)
+        farmStatus.Text = "Auto Farm: Desativado"
+        farmStatus.TextColor3 = Color3.fromRGB(150, 150, 150)
+        if autoFarmThread then
+            task.cancel(autoFarmThread)
+        end
+    end
+end)
+
+-- Efeitos de hover
+btnAutoFarm.MouseEnter:Connect(function()
+    if not autoFarmAtivo then
+        btnAutoFarm.BackgroundTransparency = 0.2
+    end
+end)
+
+btnAutoFarm.MouseLeave:Connect(function()
+    if not autoFarmAtivo then
+        btnAutoFarm.BackgroundTransparency = 0
+    end
+end)
 
 -- Selecionar a aba inicial por padrão
 abaInicial.Visible = true
