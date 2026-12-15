@@ -20,90 +20,11 @@ local versaoUltima = "3.3" -- Versão mais recente conhecida (pode ser alterada 
 local repoOwner = "SeuUsuario" -- Altere para seu usuário GitHub (opcional, apenas para exibir)
 local repoNome = "SeuRepositorio" -- Altere para seu repositório (opcional, apenas para exibir)
 
--- Serviço HTTP para verificar atualizações (opcional - desabilitado por padrão para executores que bloqueiam cross-origin)
-local http = game:GetService("HttpService")
-
--- Função para verificar atualizações (versão interna, sem necessidade de versao.txt)
-local function verificarAtualizacoes()
-    -- Versão interna: compara versaoAtual com versaoUltima definida acima
-    -- Se versaoUltima for maior que versaoAtual, há atualização disponível
-    local numsAtuais = {}
-    for num in versaoAtual:gmatch("%d+") do table.insert(numsAtuais, tonumber(num)) end
-    numsUltima = {}
-    for num in versaoUltima:gmatch("%d+") do table.insert(numsUltima, tonumber(num)) end
-
-    -- Comparação simples: pegar o primeiro número de versão
-    local numAtual = numsAtuais[1] or 0
-    local numUltima = numsUltima[1] or 0
-
-    if numUltima > numAtual then
-        return versaoUltima -- Há atualização disponível
-    end
-    return false -- Nenhuma atualização
-end
-
--- Função para mostrar prompt de atualização no painel
-local function mostrarPromptAtualizacao(gui, versaoRemota)
-    local promptFrame = Instance.new("Frame")
-    promptFrame.Name = "UpdatePrompt"
-    promptFrame.Size = UDim2.new(1, 0, 0, 80)
-    promptFrame.Position = UDim2.new(0, 0, 0, 0)
-    promptFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
-    promptFrame.BackgroundTransparency = 0.3
-    promptFrame.Parent = gui
-    
-    local promptCorner = Instance.new("UICorner")
-    promptCorner.CornerRadius = UDim.new(0, 12)
-    promptCorner.Parent = promptFrame
-    
-    local promptText = Instance.new("TextLabel")
-    promptText.Name = "PromptText"
-    promptText.Size = UDim2.new(1, -20, 0, 30)
-    promptText.Position = UDim2.new(0, 10, 0, 10)
-    promptText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    promptText.BackgroundTransparency = 1
-    promptText.Font = Enum.Font.GothamBold
-    promptText.TextSize = 12
-    promptText.TextColor3 = Color3.fromRGB(255, 255, 255)
-    promptText.Text = "Nova versao disponivel: " .. versaoRemota
-    promptText.Parent = promptFrame
-
-    local promptExplicacao = Instance.new("TextLabel")
-    promptExplicacao.Name = "PromptExplicacao"
-    promptExplicacao.Size = UDim2.new(1, -20, 0, 25)
-    promptExplicacao.Position = UDim2.new(0, 10, 0, 40)
-    promptExplicacao.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    promptExplicacao.BackgroundTransparency = 1
-    promptExplicacao.Font = Enum.Font.Gotham
-    promptExplicacao.TextSize = 11
-    promptExplicacao.TextColor3 = Color3.fromRGB(150, 150, 150)
-    promptExplicacao.Text = "Deseja atualizar agora?"
-    promptExplicacao.Parent = promptFrame
-    
-    local btnAtualizar = Instance.new("TextButton")
-    btnAtualizar.Name = "BtnAtualizar"
-    btnAtualizar.Size = UDim2.new(0, 100, 0, 25)
-    btnAtualizar.Position = UDim2.new(0, 10, 0, 70)
-    btnAtualizar.BackgroundColor3 = Color3.fromRGB(40, 150, 40)
-    btnAtualizar.BackgroundTransparency = 0
-    btnAtualizar.Font = Enum.Font.Gotham
-    btnAtualizar.TextSize = 11
-    btnAtualizar.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btnAtualizar.Text = "Atualizar"
-    btnAtualizar.Parent = promptFrame
-    
-    local btnIgnorar = Instance.new("TextButton")
-    btnIgnorar.Name = "BtnIgnorar"
-    btnIgnorar.Size = UDim2.new(0, 100, 0, 25)
-    btnIgnorar.Position = UDim2.new(1, -110, 0, 70)
-    btnIgnorar.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
-    btnIgnorar.BackgroundTransparency = 0
-    btnIgnorar.Font = Enum.Font.Gotham
-    btnIgnorar.TextSize = 11
-    btnIgnorar.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btnIgnorar.Text = "Ignorar"
-    btnIgnorar.Parent = promptFrame
-end
+--[[
+  Sistema de versão integrado.
+  versaoUltima > versaoAtual triggerá prompt manual.
+  Sem requisição HTTP para funcionar em todos os executores.
+]]
 
 -- Função selecionar estilo de combate
 local function selecionarEstilo()
@@ -183,16 +104,7 @@ gui.Name = "BloxFruitsPanel"
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = game.CoreGui
 
--- Verificar atualizações após criar o GUI
-local versaoAtualizada = verificarAtualizacoes()
-
--- Se houver atualização disponível, mostrar prompt
-if versaoAtualizada then
-    mostrarPromptAtualizacao(gui, versaoAtualizada)
-end
-
--- Selecionar estilo de combate após verificar atualizações
-selecionarEstilo()
+-- Selecionar estilo de combate
 
 -- Função para obter a proporção da tela (responsivo)
 local function obterProporcao()
@@ -254,8 +166,11 @@ local function contagemRegressiva()
     countLabel:Destroy()
 end
 
+--[[
+  Contagem regressiva removida para teste rápido.
+  Para usar novamente, remova os colchetes acima e comente a linha de baixo.
+--]]
 -- Executar contagem regressiva
-contagemRegressiva()
 
 -- Configurações baseadas na proporção da tela
 local modo, screenWidth, screenHeight = obterProporcao()
