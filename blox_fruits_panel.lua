@@ -9,8 +9,8 @@
 ]]
 
 -- Configurações de versão (regra do projeto: toda alteração exige atualização)
-local versaoAtual = "3.5"
-local versaoUltima = "3.6" -- Versão mais recente conhecida (pode ser alterada aqui)
+local versaoAtual = "3.6"
+local versaoUltima = "3.7" -- Versão mais recente conhecida (pode ser alterada aqui)
 
 --[[
   Sistema de versão integrado.
