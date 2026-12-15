@@ -37,8 +37,8 @@ local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainPanel"
 mainFrame.Size = UDim2.new(0, 400, 0, 600) -- Tamanho fixo: 400x600
 mainFrame.Position = UDim2.new(0.5, -200, 0.5, -300) -- Centralizado
-mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
-mainFrame.BackgroundTransparency = 0.1
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 25) -- Fundo escuro quase preto
+mainFrame.BackgroundTransparency = 0 -- **Corrigido**: 0 = totalmente opaco (não é mais transparente)
 mainFrame.Parent = gui
 mainFrame.Active = true
 mainFrame.Draggable = true
