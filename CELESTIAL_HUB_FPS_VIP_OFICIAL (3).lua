@@ -1,11 +1,11 @@
 -- =====================================================
 -- SCRIPT: AC HUB
--- VERSÃO: 1.228
+-- VERSÃO: 1.230
 -- DATA: 17/12/2026
 -- =====================================================
 --// CELESTIAL HUB X FPS BOOSTER (VIP) - COM ANT BAN
 
-print("[Celestial] Versao 1.228 (Auto Farm Level refeito) carregada")
+print("[Celestial] Versao 1.230 (Auto Farm Level refeito) carregada")
 local player = game.Players.LocalPlayer
 local HapticService = game:GetService("HapticService")
 local Lighting = game:GetService("Lighting")
@@ -11971,7 +11971,7 @@ do
     local posVoo, tweenAtual, vooConn = nil, nil, nil
     local noclipConn, noclipOrig = nil, {}
     local listaQuestsCache, giverCache = nil, {}
-    local questIniciada, bringAntes, ilhaAtualCache = nil, nil, nil
+    local questIniciada, questMobAtual, bringAntes, ilhaAtualCache = nil, nil, nil, nil
 
 -- Tabela de configuração exposta via _G (regras do roteiro)
 -- Tudo aqui é opcional; o farm usa variáveis locais State, mas permite external config
@@ -12315,19 +12315,79 @@ end
     end
 
     -- ===== estado da quest na tela =====
+    -- Detecta a quest ativa tanto pela UI antiga (Main.Quest / TrackedQuestFrame)
+    -- quanto pelo HUD novo (Update 30): qualquer texto visível do jogo citando o mob.
+    local scanUiCache = {t = 0, alvo = nil, txt = nil}
+    local function questTextoVisivelDe(alvo, qualquer)
+        local alvoL = alvo and string.lower(tostring(alvo)) or ""
+        if alvoL == "" and not qualquer then return nil end
+        local g = player:FindFirstChild("PlayerGui")
+        if not g then return nil end
+        local chave = (alvoL ~= "") and alvoL or "*"
+        local agora = os.clock()
+        if scanUiCache.alvo == chave and (agora - scanUiCache.t) < 0.2 then
+            return scanUiCache.txt
+        end
+        local function nossaGui(obj)
+            local p = obj
+            while p do
+                if p == gui then return true end
+                p = p.Parent
+            end
+            return false
+        end
+        local function visivel(obj)
+            local p = obj
+            while p and p ~= game do
+                if p:IsA("GuiObject") and p.Visible == false then return false end
+                if p:IsA("ScreenGui") and p.Enabled == false then return false end
+                p = p.Parent
+            end
+            return true
+        end
+        local achado = nil
+        for _, obj in ipairs(g:GetDescendants()) do
+            if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Visible ~= false then
+                local txt = obj.Text
+                if type(txt) == "string" and txt ~= "" then
+                    local txtL = string.lower(txt)
+                    local bate = (alvoL ~= "") and (string.find(txtL, alvoL, 1, true) ~= nil) or false
+                    if not bate and qualquer then
+                        bate = string.find(txtL, "defeat ", 1, true) ~= nil
+                            or string.find(txtL, "derrote ", 1, true) ~= nil
+                            or string.find(txtL, "elimine ", 1, true) ~= nil
+                    end
+                    if bate and not nossaGui(obj) and visivel(obj) then
+                        achado = txt
+                        break
+                    end
+                end
+            end
+        end
+        scanUiCache.t, scanUiCache.alvo, scanUiCache.txt = agora, chave, achado
+        return achado
+    end
+
     -- Qualquer uma das telas de quest visível indica quest ativa.
     -- Antes o TrackedQuestFrame era checado primeiro e retornava false cedo quando
     -- existia mas estava desligado, mesmo com Main.Quest.Visible = true.
-    local function questAtiva()
+    local function questAtiva(mob)
         local g = player:FindFirstChild("PlayerGui")
-        if not g then return false end
-        local main = g:FindFirstChild("Main")
-        local q = main and main:FindFirstChild("Quest")
-        if q and q.Visible == true then return true end
-        local tq = g:FindFirstChild("TrackedQuestFrame")
-        if tq then
-            local fr = tq:FindFirstChild("Frame")
-            if tq.Enabled == true and (fr == nil or fr.Visible == true) then return true end
+        if g then
+            local main = g:FindFirstChild("Main")
+            local q = main and main:FindFirstChild("Quest")
+            if q and q.Visible == true then return true end
+            local tq = g:FindFirstChild("TrackedQuestFrame")
+            if tq then
+                local fr = tq:FindFirstChild("Frame")
+                if tq.Enabled == true and (fr == nil or fr.Visible == true) then return true end
+            end
+        end
+        local alvo = mob or questMobAtual
+        if alvo then
+            if questTextoVisivelDe(alvo) then return true end
+        elseif questTextoVisivelDe(nil, true) then
+            return true
         end
         return false
     end
@@ -12351,21 +12411,31 @@ end
         end
         local ok, txt = pcall(function() return g.Main.Quest.Container.QuestTitle.Title.Text end)
         if ok and txt and tostring(txt) ~= "" then return tostring(txt) end
+        if questMobAtual then
+            local novo = questTextoVisivelDe(questMobAtual)
+            if novo then return novo end
+        end
+        local geral = questTextoVisivelDe(nil, true)
+        if geral then return geral end
         return ""
     end
 
     -- A quest ativa é a do mob pedido? (texto vazio = não dá para saber, aceita)
     local function questDe(mob)
-        if not questAtiva() then return false end
+        if not questAtiva() then
+            return questTextoVisivelDe(mob) ~= nil
+        end
         local t = string.lower(questTexto())
         if t == "" then return true end
-        return string.find(t, string.lower(mob), 1, true) ~= nil
+        if string.find(t, string.lower(mob), 1, true) ~= nil then return true end
+        return questTextoVisivelDe(mob) ~= nil
     end
 
     local function abandonarQuest()
         local rem = getCommF()
         if rem then pcall(function() rem:InvokeServer("AbandonQuest") end) end
         questIniciada = nil
+        questMobAtual = nil
     end
 
     local function pedirQuest(q)
@@ -12373,18 +12443,28 @@ end
         if not rem then return false end
         local key = q.nome .. "#" .. q.idx
         -- Já está com a quest certa ativa: não chama StartQuest de novo.
-        if questAtiva() and questDe(q.mob) then
+        if questDe(q.mob) then
             questIniciada = key
+            questMobAtual = q.mob
             return true
         end
-        local ok, err = pcall(function() rem:InvokeServer("StartQuest", q.nome, q.idx) end)
-        if not ok then
-            logFarm("StartQuest falhou para " .. key .. ": " .. tostring(err), "WARN")
+        if questAtiva() then
+            logFarm("Quest ativa diferente de " .. key .. "; abandonando antes de pedir...", "WARN")
+            pcall(function() rem:InvokeServer("AbandonQuest") end)
+            questMobAtual = nil
+            task.wait(0.4)
+        end
+        local ok, res = pcall(function() return rem:InvokeServer("StartQuest", q.nome, q.idx) end)
+        if ok then
+            logFarm("StartQuest " .. key .. " -> retorno=" .. tostring(res), "INFO")
+        else
+            logFarm("StartQuest falhou para " .. key .. ": " .. tostring(res), "WARN")
         end
         local fim = os.clock() + 3
         repeat
-            if questAtiva() then
+            if questDe(q.mob) then
                 questIniciada = key
+                questMobAtual = q.mob
                 return true
             end
             task.wait(0.25)
@@ -12587,21 +12667,34 @@ end
 
         for _, c in ipairs(cands) do
             if not (ativo and idFarm == meuId) then return false end
-            local alvoPos = c.pos + Vector3.new(0, 4, 0)
+            -- CFrame exato do NPC (modelos costumam ter BasePart na posição do corpo/raiz)
+            local alvoPos = c.pos
             status("Indo ao NPC da quest: " .. c.nome, COR_AMA)
             irPara(alvoPos, meuId)
-            if not (ativo and idFarm == meuId) then return false end
-            -- Se o tween não terminou colado no NPC, garante a posição antes do StartQuest.
-            local rc = raiz()
-            if rc and (rc.Position - alvoPos).Magnitude > 12 then
-                pcall(function() rc.CFrame = CFrame.new(alvoPos) end)
-            end
-            task.wait(0.5)
+            if not (ativo and idFarm == meuId) then posVoo = nil; return false end
+            -- Garante e segura a posição colada no NPC pelo tempo de abrir a conversa/interagir.
+            pcall(function()
+                local rc = raiz()
+                if rc and (rc.Position - alvoPos).Magnitude > 2 then
+                    rc.CFrame = CFrame.new(alvoPos)
+                end
+            end)
+            posVoo = alvoPos
+            local fimEspera = os.clock() + 2
+            repeat
+                if not (ativo and idFarm == meuId) then posVoo = nil; return false end
+                local rc = raiz()
+                if rc and (rc.Position - alvoPos).Magnitude > 3 then
+                    pcall(function() rc.CFrame = CFrame.new(alvoPos) end)
+                end
+                task.wait(0.2)
+            until os.clock() >= fimEspera
             if pedirQuest(q) then
                 giverCache[key] = {nome = c.nome, pos = c.pos}
                 logFarm("Quest " .. key .. " pega com '" .. c.nome .. "'", "INFO")
                 return true
             end
+            posVoo = nil
         end
         logFarm("Falha ao pegar a quest " .. key .. " | questAtiva=" .. tostring(questAtiva()) .. " | texto='" .. questTexto() .. "'", "ERROR")
         return false
@@ -12661,6 +12754,7 @@ end
             if not questAtiva() then
                 logFarm("Quest concluída, voltando ao loop principal", "INFO")
                 questIniciada = nil
+                questMobAtual = nil
                 break
             end
             if nivelAtual() ~= nivelInicio then
@@ -12930,6 +13024,7 @@ function loopPrincipalRoteiro(nivelInicio, meuId)
                 elseif questIniciada == nil then
                     if questDe(q.mob) then
                         questIniciada = key
+                        questMobAtual = q.mob
                         logFarm("Quest ativa já é a correta (" .. key .. "), continuando", "INFO")
                     else
                         logFarm("Quest ativa diferente da escolhida (" .. key .. "), abandonando...", "WARN")
@@ -12939,6 +13034,7 @@ function loopPrincipalRoteiro(nivelInicio, meuId)
                 end
             else
                 questIniciada = nil
+                questMobAtual = nil
             end
 
             if not questAtiva() then
