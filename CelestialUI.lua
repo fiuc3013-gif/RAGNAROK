@@ -1375,29 +1375,20 @@ function WindAPI:CreateWindow(config: any)
 	end
 
 	function window:SetPanelBackground(asset: string)
-		if not self.MainFrame then return end
 		local ui = self._Ui
 		if not ui then return end
-		if not ui.BackgroundImage and self.MainFrame then
-			local img = Core.Create("ImageLabel", {
-				Name = "BackgroundImage",
-				Size = UDim2.new(1, 0, 1, 0),
-				BackgroundTransparency = 1,
-				ImageTransparency = 0.78,
-				ScaleType = Enum.ScaleType.Crop,
-				ZIndex = 1,
-			}) :: ImageLabel
-			local theme = self.CurrentTheme or ThemeManager.CurrentTheme
-			local corner = Core.Create("UICorner", { CornerRadius = UDim.new(0, theme.CornerRadius or 10) })
-			corner.Parent = img
-			img.Parent = self.MainFrame
-			ui.BackgroundImage = img
+		if type(self.SetBackground) == "function" then
+			self:SetBackground(asset)
+			return
 		end
 		if ui.BackgroundImage then
 			if type(asset) == "string" and asset ~= "" then
 				ui.BackgroundImage.Image = Core.GetAssetId(asset)
+				ui.BackgroundImage.ImageTransparency = 0.08
+				ui.BackgroundImage.ScaleType = if Core.IsThumbAsset(asset) then Enum.ScaleType.Stretch else Enum.ScaleType.Crop
 				ui.BackgroundImage.Visible = true
 			else
+				ui.BackgroundImage.Image = ""
 				ui.BackgroundImage.Visible = false
 			end
 		end
@@ -4632,6 +4623,8 @@ export type Window = {
 	SetTitle: ((self: Window, text: string) -> ())?,
 	SetSubtitle: ((self: Window, text: string) -> ())?,
 	SetLogo: ((self: Window, asset: string) -> ())?,
+	SetBackground: ((self: Window, asset: string) -> ())?,
+	SetCharacter: ((self: Window, asset: string) -> ())?,
 	SetToggleKey: ((self: Window, key: Enum.KeyCode) -> ())?,
 	Toggle: ((self: Window) -> ())?,
 	Open: ((self: Window) -> ())?,
@@ -4725,10 +4718,17 @@ local function tween(instance: Instance, tweenInfo: TweenInfo, properties: { [st
 end
 
 local function getAssetId(asset: string): string
-	if asset:match("^rbxassetid://") or asset:match("^http") then
+	if type(asset) ~= "string" then
+		return ""
+	end
+	if asset:match("^[%a][%w+.-]*://") then
 		return asset
 	end
 	return "rbxassetid://" .. asset
+end
+
+local function isThumbAsset(asset: any): boolean
+	return type(asset) == "string" and string.find(asset, "rbxthumb://", 1, true) ~= nil
 end
 
 local function isMobile(): boolean
@@ -4842,9 +4842,11 @@ local LightTheme: ThemeConfig = {
 -- ============================================================================
 
 local DefaultAssets: AssetConfig = {
-	Background = "rbxassetid://79156396455728",
-	Character = "rbxassetid://112071272848599",
-	Logo = "rbxassetid://131456565365590",
+	-- Os IDs enviados pelo usuário são Decals (AssetTypeId 13); ImageLabel não aceita Decal
+	-- direto em rbxassetid://, então usamos o thumbnail do asset (rbxthumb://) como fonte.
+	Background = "rbxthumb://type=Asset&id=79156396455728&w=420&h=420",
+	Character = "rbxthumb://type=Asset&id=112071272848599&w=420&h=420",
+	Logo = "rbxthumb://type=Asset&id=131456565365590&w=420&h=420",
 }
 
 -- ============================================================================
@@ -4878,6 +4880,7 @@ local Core = {
 	Create = create,
 	Tween = tween,
 	GetAssetId = getAssetId,
+	IsThumbAsset = isThumbAsset,
 	IsMobile = isMobile,
 	GetViewportSize = getViewportSize,
 	GenerateId = generateId,
@@ -5664,54 +5667,67 @@ local function createTabButton(window: any, tab: any)
 	local cfg = tab.Config or {}
 	local button = Core.Create("TextButton", {
 		Name = "TabButton",
-		Size = UDim2.new(1, 0, 0, 40),
-		BackgroundColor3 = Color3.fromRGB(34, 27, 15),
+		Size = UDim2.new(1, 0, 0, 38),
+		BackgroundColor3 = Color3.fromRGB(245, 184, 50),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Text = "",
+		ClipsDescendants = true,
 		LayoutOrder = #window.Tabs + 1,
 	}) :: TextButton
-	local corner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 7) })
+	local corner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 10) })
 	corner.Parent = button
-	bind(window, button, "BackgroundColor3", "Card")
-
-	local indicator = Core.Create("Frame", {
-		Name = "Indicator",
-		Size = UDim2.new(0, 3, 0, 20),
-		Position = UDim2.new(0, 4, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.fromRGB(245, 184, 50),
-		BorderSizePixel = 0,
-		Visible = false,
-	}) :: Frame
-	local indicatorCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 2) })
-	indicatorCorner.Parent = indicator
-	indicator.Parent = button
-	bind(window, indicator, "BackgroundColor3", "Accent")
+	local gradient = Core.Create("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 236, 186)),
+		Rotation = 90,
+	})
+	gradient.Parent = button
+	bind(window, button, "BackgroundColor3", "Accent")
 
 	local iconOffset = 0
+	local icon = nil
+	local iconBinding = nil
+	local glyph = nil
+	local glyphBinding = nil
 	local iconText = cfg.Icon
+	local glyphText = cfg.Glyph
 	if type(iconText) == "string" and iconText ~= "" and Components.Shared.IsAssetIcon(iconText) then
-		iconOffset = 24
-		local icon = Core.Create("ImageLabel", {
+		iconOffset = 26
+		icon = Core.Create("ImageLabel", {
 			Name = "Icon",
 			Image = Core.GetAssetId(iconText),
 			Size = UDim2.new(0, 18, 0, 18),
-			Position = UDim2.new(0, 16, 0.5, 0),
+			Position = UDim2.new(0, 14, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundTransparency = 1,
-			ImageColor3 = Color3.fromRGB(245, 184, 50),
+			ImageColor3 = Color3.fromRGB(205, 195, 175),
 		}) :: ImageLabel
 		icon.Parent = button
-		bind(window, icon, "ImageColor3", "Accent")
+		iconBinding = bind(window, icon, "ImageColor3", "SubText")
+	elseif type(glyphText) == "string" and glyphText ~= "" then
+		iconOffset = 26
+		glyph = Core.Create("TextLabel", {
+			Name = "Glyph",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(0, 24, 0, 24),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			Text = glyphText,
+			TextColor3 = Color3.fromRGB(205, 195, 175),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}) :: TextLabel
+		glyph.Parent = button
+		glyphBinding = bind(window, glyph, "TextColor3", "SubText")
 	end
 
 	local title = Core.Create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 16 + iconOffset, 0, 0),
-		Size = UDim2.new(1, -24 - iconOffset, 1, 0),
+		Position = UDim2.new(0, 14 + iconOffset, 0, 0),
+		Size = UDim2.new(1, -22 - iconOffset, 1, 0),
 		Font = Enum.Font.GothamMedium,
 		TextSize = 13,
 		Text = cfg.Title or "Aba",
@@ -5724,8 +5740,13 @@ local function createTabButton(window: any, tab: any)
 	tab.UIButton = button
 	tab._Ui = {
 		Button = button,
+		Title = title,
 		TitleBinding = titleBinding,
-		Indicator = indicator,
+		Icon = icon,
+		IconBinding = iconBinding,
+		Glyph = glyph,
+		GlyphBinding = glyphBinding,
+		Gradient = gradient,
 	}
 
 	clean:Add(button.Activated:Connect(function()
@@ -5733,7 +5754,7 @@ local function createTabButton(window: any, tab: any)
 	end))
 	clean:Add(button.MouseEnter:Connect(function()
 		if not tab.Selected and button.Parent then
-			TweenService:Create(button, TweenInfo.new(0.12), { BackgroundTransparency = 0.55 }):Play()
+			TweenService:Create(button, TweenInfo.new(0.12), { BackgroundTransparency = 0.82 }):Play()
 		end
 	end))
 	clean:Add(button.MouseLeave:Connect(function()
@@ -5750,9 +5771,30 @@ local function updateTabVisual(tab: any)
 	local ui = tab._Ui
 	if not ui then return end
 	local window = tab.Window
-	ui.Button.BackgroundTransparency = if tab.Selected then 0.15 else 1
-	ui.Indicator.Visible = tab.Selected
-	ThemeManager:UpdateBinding(window, ui.TitleBinding, if tab.Selected then "Text" else "SubText")
+	local selected = tab.Selected == true
+	local darkText = Color3.fromRGB(26, 20, 10)
+	ui.Button.BackgroundTransparency = if selected then 0.04 else 1
+	if ui.Title and ui.Title.Parent then
+		if selected then
+			ui.Title.TextColor3 = darkText
+		else
+			ThemeManager:UpdateBinding(window, ui.TitleBinding, "SubText")
+		end
+	end
+	if ui.Icon and ui.Icon.Parent then
+		if selected then
+			ui.Icon.ImageColor3 = darkText
+		else
+			ThemeManager:UpdateBinding(window, ui.IconBinding, "SubText")
+		end
+	end
+	if ui.Glyph and ui.Glyph.Parent then
+		if selected then
+			ui.Glyph.TextColor3 = darkText
+		else
+			ThemeManager:UpdateBinding(window, ui.GlyphBinding, "SubText")
+		end
+	end
 end
 
 local createSection: any
@@ -6134,9 +6176,16 @@ function Renderer:SetActiveChip(tab: any, sectionId: string?)
 	tab._ActiveChipId = sectionId
 	for id, chip in tab._Chips do
 		local active = id == sectionId
-		ThemeManager:UpdateBinding(tab.Window, chip.TextBinding, if active then "Text" else "SubText")
+		ThemeManager:UpdateBinding(tab.Window, chip.BackgroundBinding, if active then "Accent" else "Card")
+		chip.Button.BackgroundTransparency = if active then 0.04 else 0.38
 		ThemeManager:UpdateBinding(tab.Window, chip.StrokeBinding, if active then "Accent" else "Border")
-		chip.Stroke.Transparency = if active then 0.05 else 0.4
+		chip.Stroke.Thickness = if active then 1.5 else 1
+		chip.Stroke.Transparency = if active then 0.05 else 0.45
+		if active then
+			chip.Button.TextColor3 = Color3.fromRGB(26, 20, 10)
+		else
+			ThemeManager:UpdateBinding(tab.Window, chip.TextBinding, "SubText")
+		end
 	end
 end
 
@@ -6154,47 +6203,84 @@ function Renderer:RefreshTopBar(window: any)
 	tab._Chips = {}
 	tab._ActiveChipId = nil
 
-	for _, section in tab.Sections do
+	local useTabsFallback = #tab.Sections == 0
+	if ui.SectionSearch then
+		ui.SectionSearch.Visible = not useTabsFallback
+	end
+	chipsFrame.Size = if useTabsFallback then UDim2.new(1, -16, 0, 30) else UDim2.new(1, -190, 0, 30)
+
+	local function createChip(key: string, labelText: string, layoutOrder: number, onClick: any)
 		local chipButton = Core.Create("TextButton", {
-			Name = "Chip_" .. section.Id,
-			Size = UDim2.new(0, 0, 0, 26),
+			Name = "Chip_" .. key,
+			Size = UDim2.new(0, 0, 0, 28),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = Color3.fromRGB(34, 27, 15),
+			BackgroundTransparency = 0.38,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 12,
-			Text = section.Config.Title or "Seção",
-			LayoutOrder = #chipsFrame:GetChildren(),
+			Text = labelText,
+			LayoutOrder = layoutOrder,
+			ClipsDescendants = true,
 		}) :: TextButton
-		local chipCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 13) })
+		local chipCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 14) })
 		chipCorner.Parent = chipButton
+		local chipGradient = Core.Create("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 236, 186)),
+			Rotation = 90,
+		})
+		chipGradient.Parent = chipButton
 		local chipStroke = Core.Create("UIStroke", {
 			Color = Color3.fromRGB(60, 50, 35),
 			Thickness = 1,
-			Transparency = 0.4,
+			Transparency = 0.45,
 		})
 		chipStroke.Parent = chipButton
 		local chipPad = Core.Create("UIPadding", {
-			PaddingLeft = UDim.new(0, 10),
-			PaddingRight = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
 		})
 		chipPad.Parent = chipButton
-		bind(window, chipButton, "BackgroundColor3", "Card", "BackgroundTransparency", "Card", 0.15)
+		local backgroundBinding = bind(window, chipButton, "BackgroundColor3", "Card")
 		local textBinding = bind(window, chipButton, "TextColor3", "SubText")
 		local strokeBinding = bind(window, chipStroke, "Color", "Border")
 		chipButton.Parent = chipsFrame
-
-		tab._Chips[section.Id] = {
+		tab._Chips[key] = {
 			Button = chipButton,
+			BackgroundBinding = backgroundBinding,
 			TextBinding = textBinding,
 			StrokeBinding = strokeBinding,
 			Stroke = chipStroke,
-			Section = section,
 		}
 		tab.Cleaner:Add(chipButton.Activated:Connect(function()
-			Renderer:ScrollToSection(tab, section)
+			if type(onClick) == "function" then
+				onClick()
+			end
 		end))
+	end
+
+	if useTabsFallback then
+		local order = 0
+		for _, targetTab in window.Tabs do
+			order += 1
+			local target = targetTab
+			local key = "tab:" .. target.Id
+			createChip(key, target.Config.Title or "Aba", order, function()
+				Renderer:SelectTab(window, target)
+			end)
+		end
+		Renderer:SetActiveChip(tab, "tab:" .. tab.Id)
+	else
+		local order = 0
+		for _, section in tab.Sections do
+			order += 1
+			local sectionRef = section
+			createChip(section.Id, section.Config.Title or "Seção", order, function()
+				Renderer:ScrollToSection(tab, sectionRef)
+			end)
+		end
+		Renderer:SetActiveChip(tab, nil)
 	end
 end
 
@@ -6285,13 +6371,13 @@ local function buildHeader(window: any, cfg: any)
 	local theme = currentTheme(window)
 	local header = Core.Create("Frame", {
 		Name = "Header",
-		Size = UDim2.new(1, 0, 0, 58),
+		Size = UDim2.new(1, 0, 0, 74),
 		BackgroundColor3 = theme.Colors.Panel,
 		BorderSizePixel = 0,
 		ZIndex = 10,
 		Active = true,
 	}) :: Frame
-	bind(window, header, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel")
+	bind(window, header, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel", 0.4)
 
 	local divider = Core.Create("Frame", {
 		Name = "HeaderDivider",
@@ -6303,15 +6389,20 @@ local function buildHeader(window: any, cfg: any)
 	divider.Parent = header
 	bind(window, divider, "BackgroundColor3", "Divider")
 
-	local logoAsset = cfg.Logo or ui.Assets.Logo
+	local logoAsset = cfg.Logo
+	if logoAsset == nil then
+		logoAsset = ui.Assets.Logo
+	end
+	local hasLogo = type(logoAsset) == "string" and logoAsset ~= ""
 	local logo = Core.Create("ImageLabel", {
 		Name = "Logo",
-		Size = UDim2.new(0, 34, 0, 34),
-		Position = UDim2.new(0, 12, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.new(0, 228, 0, 76),
+		Position = UDim2.new(0, 8, 0, -6),
 		BackgroundTransparency = 1,
-		Image = if type(logoAsset) == "string" and logoAsset ~= "" then Core.GetAssetId(logoAsset) else "",
-		Visible = type(logoAsset) == "string" and logoAsset ~= "",
+		Image = if hasLogo then Core.GetAssetId(logoAsset) else "",
+		ScaleType = if hasLogo and Core.IsThumbAsset(logoAsset) then Enum.ScaleType.Stretch else Enum.ScaleType.Fit,
+		Visible = hasLogo,
+		Active = false,
 		ZIndex = 2,
 	}) :: ImageLabel
 	logo.Parent = header
@@ -6319,13 +6410,14 @@ local function buildHeader(window: any, cfg: any)
 	local title = Core.Create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 56, 0, 10),
-		Size = UDim2.new(0.5, -60, 0, 22),
+		Position = UDim2.new(0, 14, 0, 22),
+		Size = UDim2.new(0.5, -20, 0, 26),
 		Font = Enum.Font.GothamBold,
 		TextSize = 17,
 		Text = cfg.Name or "Janela",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		Visible = not hasLogo,
 		ZIndex = 2,
 	}) :: TextLabel
 	title.Parent = header
@@ -6334,10 +6426,10 @@ local function buildHeader(window: any, cfg: any)
 	local subtitle = Core.Create("TextLabel", {
 		Name = "Subtitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 56, 0, 31),
-		Size = UDim2.new(0.5, -60, 0, 16),
+		Position = if hasLogo then UDim2.new(0, 128, 0, 55) else UDim2.new(0, 14, 0, 44),
+		Size = if hasLogo then UDim2.new(0.5, -140, 0, 14) else UDim2.new(0.5, -20, 0, 16),
 		Font = Enum.Font.Gotham,
-		TextSize = 11,
+		TextSize = if hasLogo then 10 else 11,
 		Text = cfg.Subtitle or "",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6345,38 +6437,38 @@ local function buildHeader(window: any, cfg: any)
 		ZIndex = 2,
 	}) :: TextLabel
 	subtitle.Parent = header
-	bind(window, subtitle, "TextColor3", "SubText")
+	bind(window, subtitle, "TextColor3", "Accent")
 
 	local vipText = cfg.VIPText
 	local showVip = cfg.VIP == true or (type(vipText) == "string" and vipText ~= "")
 	local vip = Core.Create("Frame", {
 		Name = "VipBadge",
-		Size = UDim2.new(0, 62, 0, 22),
-		Position = UDim2.new(1, -154, 0.5, 0),
+		Size = UDim2.new(0, 118, 0, 28),
+		Position = UDim2.new(1, -162, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
-		BackgroundColor3 = theme.Colors.Accent,
-		BackgroundTransparency = 0.86,
+		BackgroundColor3 = theme.Colors.Background,
+		BackgroundTransparency = 0.18,
 		BorderSizePixel = 0,
 		Visible = showVip,
 		ZIndex = 2,
 	}) :: Frame
-	local vipCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 11) })
+	local vipCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 14) })
 	vipCorner.Parent = vip
 	local vipStroke = Core.Create("UIStroke", {
 		Color = theme.Colors.Accent,
-		Thickness = 1,
-		Transparency = 0.25,
+		Thickness = 1.5,
+		Transparency = 0.15,
 	})
 	vipStroke.Parent = vip
-	bind(window, vip, "BackgroundColor3", "Accent")
+	bind(window, vip, "BackgroundColor3", "Background", "BackgroundTransparency", "Background", 0.18)
 	bind(window, vipStroke, "Color", "Accent")
 	local vipLabel = Core.Create("TextLabel", {
 		Name = "VipLabel",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 1, 0),
 		Font = Enum.Font.GothamBold,
-		TextSize = 10,
-		Text = "★ " .. (if type(vipText) == "string" and vipText ~= "" then vipText else "VIP"),
+		TextSize = 11,
+		Text = "♛ " .. (if type(vipText) == "string" and vipText ~= "" then vipText else "VIP"),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}) :: TextLabel
 	vipLabel.Parent = vip
@@ -6441,33 +6533,33 @@ local function buildSidebar(window: any)
 	local theme = currentTheme(window)
 	local sidebar = Core.Create("Frame", {
 		Name = "Sidebar",
-		Position = UDim2.new(0, 0, 0, 58),
-		Size = UDim2.new(0, 176, 1, -58 - 32),
+		Position = UDim2.new(0, 8, 0, 82),
+		Size = UDim2.new(0, 180, 1, -90),
 		BackgroundColor3 = theme.Colors.Panel,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 9,
 	}) :: Frame
-	bind(window, sidebar, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel", 0.1)
-
-	local rightLine = Core.Create("Frame", {
-		Name = "BorderLine",
-		Size = UDim2.new(0, 1, 1, 0),
-		Position = UDim2.new(1, -1, 0, 0),
-		BackgroundColor3 = theme.Colors.Divider,
-		BorderSizePixel = 0,
+	local sidebarCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 12) })
+	sidebarCorner.Parent = sidebar
+	local sidebarStroke = Core.Create("UIStroke", {
+		Color = theme.Colors.BorderGlow,
+		Thickness = 1.2,
+		Transparency = 0.45,
 	})
-	rightLine.Parent = sidebar
-	bind(window, rightLine, "BackgroundColor3", "Divider")
+	sidebarStroke.Parent = sidebar
+	bind(window, sidebar, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel", 0.32)
+	bind(window, sidebarStroke, "Color", "BorderGlow")
 
 	local search = Core.Create("TextBox", {
 		Name = "TabSearch",
-		Size = UDim2.new(1, -20, 0, 30),
+		Size = UDim2.new(1, -20, 0, 32),
 		Position = UDim2.new(0, 10, 0, 10),
 		BackgroundColor3 = theme.Colors.InputBackground,
 		BorderSizePixel = 0,
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
-		PlaceholderText = "Buscar abas...",
+		PlaceholderText = "Pesquisar seção...",
 		PlaceholderColor3 = theme.Colors.SubText,
 		Text = "",
 		ClearTextOnFocus = false,
@@ -6475,7 +6567,7 @@ local function buildSidebar(window: any)
 		ClipsDescendants = true,
 		ZIndex = 10,
 	}) :: TextBox
-	local searchCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 6) })
+	local searchCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 8) })
 	searchCorner.Parent = search
 	local searchStroke = Core.Create("UIStroke", {
 		Color = theme.Colors.InputBorder,
@@ -6496,8 +6588,8 @@ local function buildSidebar(window: any)
 
 	local tabList = Core.Create("ScrollingFrame", {
 		Name = "TabList",
-		Position = UDim2.new(0, 0, 0, 48),
-		Size = UDim2.new(1, 0, 1, -48),
+		Position = UDim2.new(0, 0, 0, 52),
+		Size = UDim2.new(1, 0, 1, -52),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -6505,6 +6597,7 @@ local function buildSidebar(window: any)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollBarThickness = 4,
 		ScrollBarImageTransparency = 0.45,
+		ZIndex = 2,
 	}) :: ScrollingFrame
 	local listLayout = Core.Create("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
@@ -6547,8 +6640,8 @@ local function buildContentChrome(window: any)
 	local theme = currentTheme(window)
 	local body = Core.Create("Frame", {
 		Name = "Body",
-		Position = UDim2.new(0, 0, 0, 58),
-		Size = UDim2.new(1, 0, 1, -58 - 32),
+		Position = UDim2.new(0, 0, 0, 74),
+		Size = UDim2.new(1, 0, 1, -74),
 		BackgroundTransparency = 1,
 		ZIndex = 8,
 	}) :: Frame
@@ -6557,16 +6650,16 @@ local function buildContentChrome(window: any)
 
 	local topBar = Core.Create("Frame", {
 		Name = "TopBar",
-		Position = UDim2.new(0, 176, 0, 0),
-		Size = UDim2.new(1, -176, 0, 42),
+		Position = UDim2.new(0, 196, 0, 0),
+		Size = UDim2.new(1, -204, 0, 46),
 		BackgroundTransparency = 1,
 		ZIndex = 9,
 	}) :: Frame
 
 	local chipsFrame = Core.Create("ScrollingFrame", {
 		Name = "SectionChips",
-		Position = UDim2.new(0, 8, 0, 6),
-		Size = UDim2.new(1, -190, 0, 30),
+		Position = UDim2.new(0, 8, 0, 8),
+		Size = UDim2.new(1, -16, 0, 30),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -6587,12 +6680,12 @@ local function buildContentChrome(window: any)
 	local sectionSearch = Core.Create("TextBox", {
 		Name = "SectionSearch",
 		Size = UDim2.new(0, 166, 0, 26),
-		Position = UDim2.new(1, -174, 0, 8),
+		Position = UDim2.new(1, -182, 0, 10),
 		BackgroundColor3 = theme.Colors.InputBackground,
 		BorderSizePixel = 0,
 		Font = Enum.Font.Gotham,
 		TextSize = 11,
-		PlaceholderText = "Buscar nesta aba...",
+		PlaceholderText = "Buscar seção...",
 		PlaceholderColor3 = theme.Colors.SubText,
 		Text = "",
 		ClearTextOnFocus = false,
@@ -6600,7 +6693,7 @@ local function buildContentChrome(window: any)
 		ClipsDescendants = true,
 		ZIndex = 10,
 	}) :: TextBox
-	local ssCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 6) })
+	local ssCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 8) })
 	ssCorner.Parent = sectionSearch
 	local ssStroke = Core.Create("UIStroke", {
 		Color = theme.Colors.InputBorder,
@@ -6621,8 +6714,8 @@ local function buildContentChrome(window: any)
 
 	local contentArea = Core.Create("Frame", {
 		Name = "ContentArea",
-		Position = UDim2.new(0, 176, 0, 42),
-		Size = UDim2.new(1, -176, 1, -42),
+		Position = UDim2.new(0, 196, 0, 46),
+		Size = UDim2.new(1, -204, 1, -96),
 		BackgroundTransparency = 1,
 		ZIndex = 9,
 	}) :: Frame
@@ -6648,33 +6741,34 @@ local function buildFooter(window: any, cfg: any)
 	local theme = currentTheme(window)
 	local footer = Core.Create("Frame", {
 		Name = "Footer",
-		Size = UDim2.new(1, 0, 0, 32),
-		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, -204, 0, 34),
+		Position = UDim2.new(0, 196, 1, -8),
 		AnchorPoint = Vector2.new(0, 1),
 		BackgroundColor3 = theme.Colors.Panel,
 		BorderSizePixel = 0,
 		ZIndex = 10,
 	}) :: Frame
-	bind(window, footer, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel", 0.1)
-
-	local topLine = Core.Create("Frame", {
-		Name = "FooterLine",
-		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = theme.Colors.Divider,
-		BorderSizePixel = 0,
+	local footerCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 10) })
+	footerCorner.Parent = footer
+	local footerStroke = Core.Create("UIStroke", {
+		Color = theme.Colors.BorderGlow,
+		Thickness = 1,
+		Transparency = 0.45,
 	})
-	topLine.Parent = footer
-	bind(window, topLine, "BackgroundColor3", "Divider")
+	footerStroke.Parent = footer
+	bind(window, footer, "BackgroundColor3", "Panel", "BackgroundTransparency", "Panel", 0.28)
+	bind(window, footerStroke, "Color", "BorderGlow")
 
 	local footerText = Core.Create("TextLabel", {
 		Name = "FooterText",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 0, 0),
-		Size = UDim2.new(0.34, 0, 1, 0),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(0, 220, 1, 0),
 		Font = Enum.Font.Gotham,
-		TextSize = 11,
+		TextSize = 10,
 		Text = cfg.FooterText or ("CelestialUI v" .. Core.Version),
-		TextXAlignment = Enum.TextXAlignment.Left,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}) :: TextLabel
 	footerText.Parent = footer
@@ -6683,21 +6777,28 @@ local function buildFooter(window: any, cfg: any)
 	local keybindLabel = Core.Create("TextLabel", {
 		Name = "KeybindLabel",
 		BackgroundColor3 = theme.Colors.Card,
-		BackgroundTransparency = 0.45,
-		Position = UDim2.new(1, -154, 0.5, 0),
+		BackgroundTransparency = 0.35,
+		Position = UDim2.new(1, -12, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.new(0, 126, 0, 20),
-		Font = Enum.Font.Gotham,
+		Size = UDim2.new(0, 132, 0, 22),
+		Font = Enum.Font.GothamMedium,
 		TextSize = 10,
-		Text = "[" .. window._ToggleKey.Name .. "] Abrir",
+		Text = "✓ " .. window._ToggleKey.Name,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}) :: TextLabel
-	local kbCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 10) })
+	local kbCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, 11) })
 	kbCorner.Parent = keybindLabel
+	local kbStroke = Core.Create("UIStroke", {
+		Color = theme.Colors.BorderGlow,
+		Thickness = 1,
+		Transparency = 0.35,
+	})
+	kbStroke.Parent = keybindLabel
 	keybindLabel.Parent = footer
 	bind(window, keybindLabel, "BackgroundColor3", "Card", "BackgroundTransparency", "Card", 0.15)
-	bind(window, keybindLabel, "TextColor3", "SubText")
+	bind(window, keybindLabel, "TextColor3", "Accent")
+	bind(window, kbStroke, "Color", "BorderGlow")
 
 	local profileName = "Jogador"
 	local okName, displayName = pcall(function()
@@ -6709,13 +6810,13 @@ local function buildFooter(window: any, cfg: any)
 	local profile = Core.Create("TextLabel", {
 		Name = "Profile",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(1, -12, 0, 0),
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.new(0, 128, 1, 0),
-		Font = Enum.Font.Gotham,
+		Position = UDim2.new(0, 12, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.new(0, 220, 1, 0),
+		Font = Enum.Font.GothamMedium,
 		TextSize = 11,
-		Text = "Perfil: " .. profileName,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "◉ " .. profileName,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}) :: TextLabel
 	profile.Parent = footer
@@ -6734,7 +6835,7 @@ local function buildSettings(window: any)
 	local popup = Core.Create("Frame", {
 		Name = "SettingsPopup",
 		Size = UDim2.new(0, 206, 0, 170),
-		Position = UDim2.new(1, -12, 0, 54),
+		Position = UDim2.new(1, -12, 0, 80),
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundColor3 = theme.Colors.Panel,
 		BorderSizePixel = 0,
@@ -6791,7 +6892,7 @@ local function buildSettings(window: any)
 		ThemeManager:SetTheme("Celestial Light")
 	end))
 
-	local backgroundButton = Components.Shared.CreateSmallButton(popup, "Fundo: Ativo", window, {
+	local backgroundButton = Components.Shared.CreateSmallButton(popup, if type(ui.Assets and ui.Assets.Background) == "string" and ui.Assets.Background ~= "" then "Fundo: Ativo" else "Fundo: Oculto", window, {
 		Name = "ToggleBackground",
 		Size = UDim2.new(1, 0, 0, 26),
 		Position = UDim2.new(0, 0, 0, 64),
@@ -6804,7 +6905,7 @@ local function buildSettings(window: any)
 		backgroundButton.Text = if img.Visible then "Fundo: Ativo" else "Fundo: Oculto"
 	end))
 
-	local characterButton = Components.Shared.CreateSmallButton(popup, "Personagem: Ativo", window, {
+	local characterButton = Components.Shared.CreateSmallButton(popup, if type(ui.Assets and ui.Assets.Character) == "string" and ui.Assets.Character ~= "" then "Personagem: Ativo" else "Personagem: Oculto", window, {
 		Name = "ToggleCharacter",
 		Size = UDim2.new(1, 0, 0, 26),
 		Position = UDim2.new(0, 0, 0, 96),
@@ -6888,10 +6989,15 @@ local function setupWindowMethods(window: any)
 			end
 			local stroke = main:FindFirstChildOfClass("UIStroke")
 			if stroke then
-				stroke.Thickness = theme.StrokeThickness or 1.5
+				stroke.Thickness = math.max(theme.StrokeThickness or 1.5, 2)
+				stroke.Transparency = if theme.Mode == "Light" then 0.25 else 0.08
 			end
 		end
 		ThemeManager:ApplyWindowTheme(self, theme)
+		local bgImage = ui.BackgroundImage
+		if bgImage and bgImage.Parent then
+			bgImage.ImageTransparency = if theme.Mode == "Light" then 0.72 else 0.08
+		end
 		for _, tab in self.Tabs do
 			updateTabVisual(tab)
 		end
@@ -6943,13 +7049,123 @@ local function setupWindowMethods(window: any)
 
 	function window:SetLogo(asset: string)
 		self.Config.Logo = asset
+		self.Assets = self.Assets or {}
+		self.Assets.Logo = asset
+		if ui.Assets then
+			ui.Assets.Logo = asset
+		end
+		local hasLogo = type(asset) == "string" and asset ~= ""
 		if ui.Logo and ui.Logo.Parent then
-			if type(asset) == "string" and asset ~= "" then
+			if hasLogo then
 				ui.Logo.Image = Core.GetAssetId(asset)
+				ui.Logo.ScaleType = if Core.IsThumbAsset(asset) then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
 				ui.Logo.Visible = true
 			else
+				ui.Logo.Image = ""
 				ui.Logo.Visible = false
 			end
+		end
+		if ui.Title and ui.Title.Parent then
+			ui.Title.Visible = not hasLogo
+		end
+		if ui.Subtitle and ui.Subtitle.Parent then
+			ui.Subtitle.Position = if hasLogo then UDim2.new(0, 128, 0, 55) else UDim2.new(0, 14, 0, 44)
+			ui.Subtitle.Size = if hasLogo then UDim2.new(0.5, -140, 0, 14) else UDim2.new(0.5, -20, 0, 16)
+			ui.Subtitle.TextSize = if hasLogo then 10 else 11
+		end
+	end
+
+	function window:SetBackground(asset: string)
+		local hasAsset = type(asset) == "string" and asset ~= ""
+		self.Config.Background = asset
+		self.Assets = self.Assets or {}
+		self.Assets.Background = asset
+		if ui.Assets then
+			ui.Assets.Background = asset
+		end
+		local bg = ui.BackgroundImage
+		if bg and not bg.Parent then
+			bg = nil
+			ui.BackgroundImage = nil
+		end
+		if not bg and hasAsset and self.MainFrame then
+			local theme = currentTheme(self)
+			bg = Core.Create("ImageLabel", {
+				Name = "BackgroundImage",
+				Size = UDim2.new(1, 0, 1, 0),
+				BackgroundTransparency = 1,
+				Image = Core.GetAssetId(asset),
+				ImageTransparency = if theme.Mode == "Light" then 0.72 else 0.08,
+				ScaleType = if Core.IsThumbAsset(asset) then Enum.ScaleType.Stretch else Enum.ScaleType.Crop,
+				ZIndex = 1,
+				Active = false,
+			}) :: ImageLabel
+			local bgCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, theme.CornerRadius or 10) })
+			bgCorner.Parent = bg
+			bg.Parent = self.MainFrame
+			ui.BackgroundImage = bg
+		elseif bg then
+			if hasAsset then
+				bg.Image = Core.GetAssetId(asset)
+				bg.ScaleType = if Core.IsThumbAsset(asset) then Enum.ScaleType.Stretch else Enum.ScaleType.Crop
+				bg.Visible = true
+			else
+				bg.Image = ""
+				bg.Visible = false
+			end
+		end
+		if ui.BackgroundButton then
+			ui.BackgroundButton.Text = if bg and bg.Visible then "Fundo: Ativo" else "Fundo: Oculto"
+		end
+	end
+
+	function window:SetCharacter(asset: string)
+		local hasAsset = type(asset) == "string" and asset ~= ""
+		self.Config.Character = asset
+		self.Assets = self.Assets or {}
+		self.Assets.Character = asset
+		if ui.Assets then
+			ui.Assets.Character = asset
+		end
+		local parent = ui.Sidebar or self.MainFrame
+		if not parent then return end
+		local character = ui.CharacterImage
+		if character and not character.Parent then
+			character = nil
+			ui.CharacterImage = nil
+		end
+		if not character and hasAsset then
+			character = Core.Create("ImageLabel", {
+				Name = "CharacterImage",
+				Size = UDim2.new(1, 0, 0, 0.46),
+				Position = UDim2.new(0.5, 0, 1, 2),
+				AnchorPoint = Vector2.new(0.5, 1),
+				BackgroundTransparency = 1,
+				Image = Core.GetAssetId(asset),
+				ImageTransparency = 0.05,
+				ScaleType = Enum.ScaleType.Fit,
+				ZIndex = 1,
+				Active = false,
+			}) :: ImageLabel
+			character.Parent = parent
+			ui.CharacterImage = character
+		elseif character then
+			if character.Parent ~= parent then
+				character.Parent = parent
+			end
+			if hasAsset then
+				character.Image = Core.GetAssetId(asset)
+				character.Visible = true
+			else
+				character.Image = ""
+				character.Visible = false
+			end
+		end
+		if ui.TabList then
+			ui.TabList.ZIndex = math.max(ui.TabList.ZIndex, 2)
+		end
+		if ui.CharacterButton then
+			ui.CharacterButton.Text = if character and character.Visible then "Personagem: Ativo" else "Personagem: Oculto"
 		end
 	end
 
@@ -6962,7 +7178,7 @@ local function setupWindowMethods(window: any)
 		self._ToggleKey = key
 		self.Config.Keybind = key
 		if ui.KeybindLabel and ui.KeybindLabel.Parent then
-			ui.KeybindLabel.Text = "[" .. key.Name .. "] Abrir"
+			ui.KeybindLabel.Text = "✓ " .. key.Name
 		end
 	end
 
@@ -7143,7 +7359,7 @@ function Renderer:CreateWindow(config: any)
 	local assets = {
 		Background = pick(src.Background, pick(cfg.Background, Core.DefaultAssets.Background)),
 		Character = pick(src.Character, pick(cfg.Character, Core.DefaultAssets.Character)),
-		Logo = pick(src.Logo, Core.DefaultAssets.Logo),
+		Logo = pick(src.Logo, pick(cfg.Logo, Core.DefaultAssets.Logo)),
 	}
 	window.Assets = assets
 	window.CurrentTheme = cfg.Theme or ThemeManager.CurrentTheme
@@ -7187,8 +7403,8 @@ function Renderer:CreateWindow(config: any)
 	corner.Parent = main
 	local stroke = Core.Create("UIStroke", {
 		Color = theme.Colors.BorderGlow,
-		Thickness = theme.StrokeThickness or 1.5,
-		Transparency = 0.3,
+		Thickness = 2,
+		Transparency = 0.08,
 	})
 	stroke.Parent = main
 	local uiScale = Core.Create("UIScale", { Scale = 1 })
@@ -7207,42 +7423,15 @@ function Renderer:CreateWindow(config: any)
 	}
 
 	local ui = window._Ui
-	if type(assets.Background) == "string" and assets.Background ~= "" then
-		local bg = Core.Create("ImageLabel", {
-			Name = "BackgroundImage",
-			Size = UDim2.new(1, 0, 1, 0),
-			BackgroundTransparency = 1,
-			Image = Core.GetAssetId(assets.Background),
-			ImageTransparency = 0.78,
-			ScaleType = Enum.ScaleType.Crop,
-			ZIndex = 1,
-		}) :: ImageLabel
-		local bgCorner = Core.Create("UICorner", { CornerRadius = UDim.new(0, theme.CornerRadius or 10) })
-		bgCorner.Parent = bg
-		bg.Parent = main
-		ui.BackgroundImage = bg
-	end
-	if type(assets.Character) == "string" and assets.Character ~= "" then
-		local character = Core.Create("ImageLabel", {
-			Name = "CharacterImage",
-			Size = UDim2.new(0.42, 0, 0.78, 0),
-			Position = UDim2.new(1, -4, 1, -2),
-			AnchorPoint = Vector2.new(1, 1),
-			BackgroundTransparency = 1,
-			Image = Core.GetAssetId(assets.Character),
-			ImageTransparency = 0.4,
-			ScaleType = Enum.ScaleType.Fit,
-			ZIndex = 2,
-		}) :: ImageLabel
-		character.Parent = main
-		ui.CharacterImage = character
-	end
 
 	buildHeader(window, cfg)
 	buildSidebar(window)
 	buildContentChrome(window)
 	buildFooter(window, cfg)
 	buildSettings(window)
+	setupWindowMethods(window)
+	window:SetBackground(assets.Background)
+	window:SetCharacter(assets.Character)
 
 	-- Pill de restauração (quando minimizado)
 	local pill = Core.Create("TextButton", {
@@ -7358,7 +7547,6 @@ function Renderer:CreateWindow(config: any)
 		end))
 	end
 
-	setupWindowMethods(window)
 	window:SetTheme(theme)
 	return window
 end

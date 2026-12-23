@@ -835,9 +835,17 @@ local function criarMoldura(parent, posY, altura, tituloTexto)
     ultimaMoldura[parent] = m -- Salva esta moldura como a última da aba
     
     m.BackgroundColor3 = COR_CARD
+    m.BackgroundTransparency = 0.18
     m.BorderSizePixel = 0
-    Instance.new("UICorner", m).CornerRadius = UDim.new(0, 10)
+    Instance.new("UICorner", m).CornerRadius = UDim.new(0, 12)
     addWhiteStroke(m)
+    for _, filhoBorda in ipairs(m:GetChildren()) do
+        if filhoBorda:IsA("UIStroke") then
+            filhoBorda.Color = Color3.fromRGB(150, 112, 40)
+            filhoBorda.Thickness = 1.3
+            filhoBorda.Transparency = 0.12
+        end
+    end
     local tit = Instance.new("TextLabel", m)
     tit.Size = UDim2.new(1, -70, 0, 20)
     tit.Position = UDim2.new(0, 10, 0, 6)
@@ -1130,6 +1138,14 @@ do
             fruit = "Fruit", shop = "Shop", pvp = "PvP", settings = "Settings",
             comandos = "Comandos", keyboard = "Keyboard", admin = "Admin",
         }
+        local GLYPHS_ABAS = {
+            idiomas = "🌐", temas = "🎨", info = "ℹ️", zoom = "🔍",
+            graficos = "📈", status = "📊", farmset = "🔧", main = "🏠",
+            multifarm = "🌀", quests = "📜", itens = "📦", race = "⭐",
+            seaevent = "🌊", raid = "⚔️", dungeons = "🚪", location = "🧭",
+            fruit = "🍏", shop = "🛒", pvp = "👥", settings = "🛠️",
+            comandos = "⌘", keyboard = "⌨️", admin = "🛡️",
+        }
 
         local frameAntigo = frame
         if not frameAntigo then return false end
@@ -1145,25 +1161,39 @@ do
             return false
         end
 
+        -- Assets enviados pelo usuário: Decals (AssetTypeId 13) só carregam em ImageLabel via rbxthumb.
+        local ASSETS_CELESTIAL = {
+            Background = "rbxthumb://type=Asset&id=79156396455728&w=420&h=420",
+            Character = "rbxthumb://type=Asset&id=112071272848599&w=420&h=420",
+            Logo = "rbxthumb://type=Asset&id=131456565365590&w=420&h=420",
+        }
+
+        local usaThumbNativo = type(CelestialUI.Core) == "table" and type(CelestialUI.Core.IsThumbAsset) == "function"
+        local configCelestial = {
+            Name = "CELESTIAL HUB",
+            Subtitle = "FPS Booster VIP - Ant-Ban",
+            FooterText = "CELESTIAL HUB v1.448 - VIP",
+            Size = Vector2.new(860, 540),
+            Keybind = Enum.KeyCode.RightShift,
+            Resizable = true,
+            VIP = true,
+            VIPText = "VIP Ativo",
+            OnMinimize = function()
+                visivel = false
+                if frame then frame.Visible = false end
+                local win = Hub.CelestialWindow
+                if win and win._Ui and win._Ui.RestorePill then
+                    win._Ui.RestorePill.Visible = false
+                end
+            end,
+        }
+        if usaThumbNativo then
+            configCelestial.Logo = ASSETS_CELESTIAL.Logo
+            configCelestial.Assets = ASSETS_CELESTIAL
+        end
+
         local okJanela, Window = pcall(function()
-            return CelestialUI:CreateWindow({
-                Name = "CELESTIAL HUB",
-                Subtitle = "FPS Booster VIP - Ant-Ban",
-                FooterText = "CELESTIAL HUB v1.448 - VIP",
-                Size = Vector2.new(860, 540),
-                Keybind = Enum.KeyCode.RightShift,
-                Resizable = true,
-                VIP = true,
-                VIPText = "VIP",
-                OnMinimize = function()
-                    visivel = false
-                    if frame then frame.Visible = false end
-                    local win = Hub.CelestialWindow
-                    if win and win._Ui and win._Ui.RestorePill then
-                        win._Ui.RestorePill.Visible = false
-                    end
-                end,
-            })
+            return CelestialUI:CreateWindow(configCelestial)
         end)
 
         if not okJanela or type(Window) ~= "table" then
@@ -1173,6 +1203,85 @@ do
 
         Hub.CelestialUI = CelestialUI
         Hub.CelestialWindow = Window
+
+        -- Garante os assets visuais mesmo se o CelestialUI remoto ainda for a versão anterior.
+        local function aplicarAssetsCelestial(win)
+            if type(win) ~= "table" then return end
+            pcall(function()
+                if usaThumbNativo and type(win.SetBackground) == "function" then
+                    win:SetBackground(ASSETS_CELESTIAL.Background)
+                    return
+                end
+                local ui = win._Ui
+                local bg = ui and ui.BackgroundImage
+                if bg then
+                    bg.Image = ASSETS_CELESTIAL.Background
+                    bg.ScaleType = Enum.ScaleType.Stretch
+                    bg.ImageTransparency = 0.08
+                    bg.Visible = true
+                end
+                if ui and ui.Header then ui.Header.BackgroundTransparency = 0.48 end
+                if ui and ui.Sidebar then ui.Sidebar.BackgroundTransparency = 0.44 end
+                if ui and ui.Footer then ui.Footer.BackgroundTransparency = 0.4 end
+            end)
+            pcall(function()
+                if usaThumbNativo and type(win.SetCharacter) == "function" then
+                    win:SetCharacter(ASSETS_CELESTIAL.Character)
+                    return
+                end
+                local ui = win._Ui
+                local ch = ui and ui.CharacterImage
+                if not ch then return end
+                local parent = (ui and ui.Sidebar) or win.MainFrame
+                ch.Size = UDim2.new(1, 0, 0, 0.46)
+                ch.Position = UDim2.new(0.5, 0, 1, 2)
+                ch.AnchorPoint = Vector2.new(0.5, 1)
+                ch.Image = ASSETS_CELESTIAL.Character
+                ch.ImageTransparency = 0.05
+                ch.ScaleType = Enum.ScaleType.Fit
+                ch.ZIndex = 1
+                ch.Visible = true
+                if parent then ch.Parent = parent end
+                if ui.TabList then ui.TabList.ZIndex = 2 end
+            end)
+            pcall(function()
+                if usaThumbNativo and type(win.SetLogo) == "function" then
+                    win:SetLogo(ASSETS_CELESTIAL.Logo)
+                    return
+                end
+                local ui = win._Ui
+                if not ui or not ui.Logo then return end
+                local headerH = 58
+                if ui.Header and ui.Header.Size then
+                    headerH = ui.Header.Size.Y.Offset or 58
+                end
+                if headerH >= 70 then
+                    ui.Logo.Size = UDim2.new(0, 228, 0, 76)
+                    ui.Logo.Position = UDim2.new(0, 8, 0, -6)
+                else
+                    ui.Logo.Size = UDim2.new(0, 176, 0, 54)
+                    ui.Logo.Position = UDim2.new(0, 6, 0, -2)
+                end
+                ui.Logo.AnchorPoint = Vector2.new(0, 0)
+                ui.Logo.Image = ASSETS_CELESTIAL.Logo
+                ui.Logo.ScaleType = Enum.ScaleType.Stretch
+                ui.Logo.Visible = true
+                ui.Logo.Active = false
+                if ui.Title then ui.Title.Visible = false end
+                if ui.Subtitle then
+                    if headerH >= 70 then
+                        ui.Subtitle.Position = UDim2.new(0, 128, 0, 55)
+                        ui.Subtitle.Size = UDim2.new(0.5, -140, 0, 14)
+                    else
+                        ui.Subtitle.Position = UDim2.new(0, 50, 0, 42)
+                        ui.Subtitle.Size = UDim2.new(0.5, -64, 0, 14)
+                    end
+                    ui.Subtitle.TextSize = 10
+                    ui.Subtitle.TextColor3 = Color3.fromRGB(245, 184, 50)
+                end
+            end)
+        end
+        aplicarAssetsCelestial(Window)
 
         local tabsPorChave = {}
         local containersPorChave = {}
@@ -1217,7 +1326,9 @@ do
             cont.ClipsDescendants = true
             for _, filho in ipairs(cont:GetChildren()) do
                 if filho:IsA("TextLabel") then
-                    filho.Text = TITULOS_ABAS[chave] or filho.Text
+                    local glifo = GLYPHS_ABAS[chave]
+                    local tituloBase = TITULOS_ABAS[chave] or filho.Text
+                    filho.Text = if glifo then glifo .. " " .. tituloBase else tituloBase
                     filho.TextColor3 = Color3.fromRGB(245, 184, 50)
                     filho.Font = Enum.Font.GothamBold
                     filho.TextSize = 15
@@ -1236,6 +1347,7 @@ do
             local okTab, tab = pcall(function()
                 return Window:CreateTab({
                     Title = tituloAba,
+                    Glyph = GLYPHS_ABAS[chave],
                     OnSelect = function()
                         sincronizarContainer(chave)
                     end,
